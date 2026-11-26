@@ -60,7 +60,7 @@ export function VideoStudio() {
     setAutoPilotResult(null);
 
     try {
-      const response = await fetch("/api/auto-pilot/daily?token=daily_autopilot_secret_2024", {
+      const response = await fetch("/api/auto-pilot/daily", {
         method: "POST",
       });
 

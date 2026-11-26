@@ -1,32 +1,47 @@
 import "server-only";
 import { NextResponse } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { isAuthorizedEmail } from "@/lib/supabase/config";
 
-// ============================================
-// CRON SECURITY CHECK
-// ============================================
 function verifyCronToken(req: Request): boolean {
-  // Check for token in query parameter: ?token=ABC123
-  const url = new URL(req.url);
-  const tokenFromQuery = url.searchParams.get("token");
-
-  // Check for token in Authorization header: Authorization: Bearer ABC123
-  const authHeader = req.headers.get("authorization");
-  const tokenFromHeader = authHeader ? authHeader.replace("Bearer ", "") : null;
-
-  // Use query parameter token if provided, otherwise use header token
-  const token = tokenFromQuery || tokenFromHeader;
-
-  // Get the expected secret from environment variables
   const expectedSecret = process.env.CRON_SECRET;
+  return Boolean(
+    expectedSecret &&
+      req.headers.get("authorization") === `Bearer ${expectedSecret}`,
+  );
+}
 
-  // If no secret is configured, allow the request (for development)
-  if (!expectedSecret) {
-    console.warn("CRON_SECRET not configured, allowing request for development");
-    return true;
+async function isAuthorizedUser(): Promise<boolean> {
+  const supabase = await createClient();
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error && error.name !== "AuthSessionMissingError") {
+    throw new Error(`Could not verify the current session: ${error.message}`);
   }
 
-  // Verify the token
-  return token === expectedSecret;
+  return Boolean(user && isAuthorizedEmail(user.email));
+}
+
+function unauthorizedResponse() {
+  return NextResponse.json(
+    { status: "error", message: "Unauthorized" },
+    { status: 401 },
+  );
+}
+
+async function runDailyPipelineResponse() {
+  try {
+    return NextResponse.json(await runDailyPipeline());
+  } catch (error: any) {
+    console.error("Daily route error:", error);
+    return NextResponse.json(
+      { status: "error", message: error.message || "Daily route failed" },
+      { status: 500 },
+    );
+  }
 }
 
 // ============================================
@@ -218,24 +233,25 @@ async function runDailyPipeline() {
 // ============================================
 // MAIN HANDLER
 // ============================================
+export async function GET(request: Request) {
+  if (!verifyCronToken(request)) return unauthorizedResponse();
+  return runDailyPipelineResponse();
+}
+
 export async function POST(request: Request) {
-  if (!verifyCronToken(request)) {
-    return new Response(
-      JSON.stringify({ status: "error", message: "Unauthorized - Invalid cron token" }),
-      { status: 401, headers: { "Content-Type": "application/json" } }
+  try {
+    if (!verifyCronToken(request) && !(await isAuthorizedUser())) {
+      return unauthorizedResponse();
+    }
+  } catch (error: any) {
+    console.error("Daily route authorization error:", error);
+    return NextResponse.json(
+      { status: "error", message: error.message || "Could not verify authorization" },
+      { status: 500 },
     );
   }
 
-  try {
-    const result = await runDailyPipeline();
-    return new Response(JSON.stringify(result), { status: 200, headers: { "Content-Type": "application/json" } });
-  } catch (error: any) {
-    console.error("Daily route error:", error);
-    return new Response(
-      JSON.stringify({ status: "error", message: error.message || "Daily route failed" }),
-      { status: 500, headers: { "Content-Type": "application/json" } }
-    );
-  }
+  return runDailyPipelineResponse();
 }
 
 // ============================================

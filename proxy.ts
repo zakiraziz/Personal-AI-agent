@@ -13,6 +13,7 @@ const publicPaths = new Set([
   "/forgot-password",
   "/reset-password",
   "/auth/callback",
+  "/api/auto-pilot/daily",
 ]);
 
 function isInvalidRefreshTokenError(error: { message: string } | null) {

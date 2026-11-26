@@ -1,7 +1,7 @@
 {
   "crons": [
     {
-      "path": "/api/auto-pilot/daily?token=daily_autopilot_secret_2024",
+      "path": "/api/auto-pilot/daily",
       "schedule": "0 9 * * *"
     }
   ]

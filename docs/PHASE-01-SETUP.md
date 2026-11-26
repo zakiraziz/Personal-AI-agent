@@ -8,9 +8,12 @@ Copy `.env.example` to `.env.local` and set:
 - `NEXT_PUBLIC_SUPABASE_URL`: the Supabase project URL.
 - `NEXT_PUBLIC_SUPABASE_ANON_KEY`: the project's publishable/anon key. This key is safe to expose only because every table and storage object is protected by RLS.
 - `AUTHORIZED_EMAIL`: the one email address permitted to register and use this app.
+- `CRON_SECRET`: a randomly generated secret of at least 16 characters for Vercel Cron authentication. Use the same value in local and Vercel Production environments.
 - `GEMINI_API_KEY`: the server-side Gemini API key used by chat and Story Studio.
 
 `SUPABASE_SERVICE_ROLE_KEY` is required for server-side YouTube channel and analytics data access. Keep it only in server environment settings; never expose it to browser code or use a `NEXT_PUBLIC_` prefix. Also keep `GOOGLE_CLIENT_SECRET` and `GOOGLE_TOKEN_ENCRYPTION_KEY` server-side.
+
+Vercel sends `CRON_SECRET` as a bearer authorization header when invoking the configured cron path. Do not put this secret in the URL or browser code.
 
 ## Supabase setup
 
