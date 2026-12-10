@@ -10,10 +10,14 @@ Copy `.env.example` to `.env.local` and set:
 - `AUTHORIZED_EMAIL`: the one email address permitted to register and use this app.
 - `CRON_SECRET`: a randomly generated secret of at least 16 characters for Vercel Cron authentication. Use the same value in local and Vercel Production environments.
 - `GEMINI_API_KEY`: the server-side Gemini API key used by chat and Story Studio.
+- `ELEVENLABS_API_KEY`: the server-side key used to generate daily video voiceovers.
+- `OPENAI_API_KEY`: the server-side key used to generate daily video images.
+- `SHOTSTACK_API_KEY`: the server-side key used to submit video renders.
 
-`SUPABASE_SERVICE_ROLE_KEY` is required for server-side YouTube channel and analytics data access. Keep it only in server environment settings; never expose it to browser code or use a `NEXT_PUBLIC_` prefix. Also keep `GOOGLE_CLIENT_SECRET` and `GOOGLE_TOKEN_ENCRYPTION_KEY` server-side.
+`SUPABASE_SERVICE_ROLE_KEY` is required for server-side YouTube data access and for uploading short-lived media assets used by daily renders. Keep it only in server environment settings; never expose it to browser code or use a `NEXT_PUBLIC_` prefix. Also keep `GOOGLE_CLIENT_SECRET` and `GOOGLE_TOKEN_ENCRYPTION_KEY` server-side.
 
 Vercel sends `CRON_SECRET` as a bearer authorization header when invoking the configured cron path. Do not put this secret in the URL or browser code.
+The daily route generates a story, voiceover, and image, stores the media in the private `private-media` bucket, and submits a render to Shotstack. It returns HTTP 202 with a render ID while Shotstack renders asynchronously; it does not wait for the full video render inside the Vercel function.
 
 ## Supabase setup
 
@@ -39,7 +43,7 @@ Character create, edit, delete, and list operations use authenticated server act
 
 Story drafts can be saved, reopened, updated, and deleted. The story record and its scenes are saved atomically by the `save_story` database function. AI generation remains disconnected; the editor's starter story is sample content until explicitly saved.
 
-The remaining project and media tables are schema foundations. Media uploads, video projects, and YouTube data flows are not implemented in this phase.
+The remaining project and media tables are schema foundations. The daily auto-pilot route uses the private media bucket for temporary render inputs; other media and video project flows are not implemented in this phase.
 
 ## Validation and tests
 
